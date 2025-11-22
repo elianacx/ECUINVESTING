@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECUINVEST</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Basic styling and dark theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #cbd5e1; /* Slate 300 - Default text color */
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* View Transition */
+        .view-container {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .view-container.hidden {
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            width: 0; height: 0; overflow: hidden;
+        }
+
+        /* Chart container styling */
+        #stockChartContainer {
+            position: relative;
+            height: 60vh;
+            width: 100%;
+            background-color: #1e293b; /* Slate 800 */
+            border-radius: 0.375rem; /* rounded-md */
+        }
+        /* Chart Loader Placeholder */
+        #chartLoader, #chartEmptyMessage {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(30, 41, 59, 0.8); /* Slate 800 with opacity */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            color: #94a3b8; /* Slate 400 */
+            font-style: italic;
+            text-align: center;
+            padding: 1rem;
+            border-radius: 0.375rem; /* rounded-md */
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+        }
+        #chartLoader.visible, #chartEmptyMessage.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Custom scrollbar for sector items */
+        #sector-items-display::-webkit-scrollbar { width: 6px; }
+        #sector-items-display::-webkit-scrollbar-track { background: #1e293b; border-radius: 3px; } /* Slate 800 */
+        #sector-items-display::-webkit-scrollbar-thumb { background-color: #475569; border-radius: 3px; } /* Slate 600 */
+        #sector-items-display::-webkit-scrollbar-thumb:hover { background-color: #64748b; } /* Slate 500 */
+
+        /* Custom select dropdown arrow */
+        select {
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right .7em top 50%;
+            background-size: .65em auto;
+            padding-right: 2.5em; /* Ensure space for arrow */
+            background-color: #1e293b; /* Slate 800 */
+            color: #cbd5e1; /* Slate 300 */
+            border-color: #334155; /* Slate 700 */
+        }
+        select:focus {
+            border-color: #60a5fa; /* Blue 400 */
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.3); /* Blue focus ring */
+            outline: none;
+        }
+
+        /* List item styling (sectors) */
+        #items-list li {
+            color: #cbd5e1; /* Slate 300 */
+            transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out, border-left-color 0.15s ease-in-out;
+            border-radius: 4px;
+            border-left: 4px solid transparent;
+            padding: 0.375rem 0.5rem; /* py-1.5 px-2 */
+            display: flex;
+            align-items: center; /* Center items vertically */
+            justify-content: space-between;
+            min-height: 2.5rem; /* Ensure minimum height for consistency */
+        }
+        #items-list li:hover {
+            background-color: #334155; /* Slate 700 */
+            color: #f8fafc; /* Slate 50 */
+        }
+        #items-list li.selected {
+            background-color: #334155; /* Slate 700 */
+            color: #ffffff; /* White */
+            font-weight: 500;
+            /* Border color set dynamically via JS */
+        }
+        #items-list li.empty-item {
+            color: #64748b; /* Slate 500 */
+            font-style: italic;
+            justify-content: center;
+            cursor: default;
+            border-left-color: transparent !important;
+        }
+         #items-list li.empty-item:hover {
+           background-color: transparent;
+        }
+
+        /* Check icon style */
+        .check-icon {
+            width: 0.875rem; /* 14px */
+            height: 0.875rem; /* 14px */
+            color: #60a5fa; /* Blue 400 */
+            flex-shrink: 0;
+            display: none; /* Hidden by default */
+            margin-left: 0.5rem; /* Add space between text and icon */
+        }
+        #items-list li.selected .check-icon {
+            display: inline-block;
+        }
+        /* Company Name Text Styling */
+        #items-list li .company-name-text {
+            flex-grow: 1;
+            white-space: normal; /* Allow text wrapping */
+            word-break: break-word; /* Break long words if necessary */
+            line-height: 1.4; /* Adjust line height for wrapped text */
+        }
+
+        /* Card component styling - Added subtle gradient */
+        .card {
+            background-color: #1e293b; /* Slate 800 */
+            background-image: linear-gradient(to bottom right, rgba(51, 65, 85, 0.1), rgba(15, 23, 42, 0.1)); /* Subtle gradient from Slate 700 to Slate 900 */
+            border: 1px solid #334155; /* Slate 700 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+        }
+        /* Header and Footer styling */
+        header { background-color: #1e293b; border-bottom: 1px solid #334155; } /* Slate 800, Slate 700 border */
+        footer { background-color: #1e293b; border-top: 1px solid #334155; } /* Slate 800, Slate 700 border */
+
+        /* Navigation Button Styling */
+        .nav-button { padding-top: 0.5rem; padding-bottom: 0.5rem; padding-left: 1rem; padding-right: 1rem; color: #cbd5e1; border-radius: 0.375rem; transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out, box-shadow 0.15s ease-in-out, transform 0.1s ease-in-out; font-size: 0.875rem; font-weight: 500; position: relative; overflow: hidden; }
+        .nav-button:hover { background-color: #334155; color: #ffffff; } /* Slate 700, White */
+        .nav-button:active { background-color: #475569; transform: scale(0.98); } /* Slate 600 */
+        .nav-button.active { color: #ffffff; font-weight: 600; } /* White */
+        .nav-button.active::after { content: ''; position: absolute; bottom: 0; left: 1rem; right: 1rem; height: 2px; background-color: #60a5fa; border-radius: 1px; } /* Blue 400 */
+
+        /* Time Range Button Active State */
+        .time-range-button { padding-left: 1rem; padding-right: 1rem; padding-top: 0.375rem; padding-bottom: 0.375rem; background-color: #334155; color: #cbd5e1; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 500; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out, transform 0.1s ease-in-out; }
+        .time-range-button:hover { background-color: #475569; color: #ffffff; } /* Slate 600, White */
+        .time-range-button:active { transform: scale(0.97); background-color: #52525b; } /* Zinc 600 */
+        .time-range-button.active { background-color: #60a5fa; color: #ffffff; } /* Blue 400, White */
+
+        /* Placeholder styling */
+        .placeholder { color: #64748b; font-style: italic; display: block; text-align: center; padding: 1rem; border: 1px dashed #475569; border-radius: 4px; margin: 1rem 0; } /* Slate 500, Slate 600 border */
+        /* Back button styling */
+        .back-button, .back-button-main { background-color: #475569; color: #e2e8f0; transition: background-color 0.15s ease-in-out; border: none; padding: 0.25rem 0.75rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 500; cursor: pointer; }
+        .back-button:hover, .back-button-main:hover { background-color: #64748b; } /* Slate 500 */
+
+        /* Renta Fija Bond Card Styling */
+        .bond-card { background-color: #1e293b; background-image: linear-gradient(to bottom right, rgba(51, 65, 85, 0.1), rgba(15, 23, 42, 0.1)); border: 1px solid #334155; border-radius: 0.5rem; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; min-height: 210px; }
+        .bond-card:hover { transform: translateY(-3px); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2); }
+        .bond-card .interest-rate { font-size: 1.875rem; font-weight: 600; line-height: 1.2; margin-bottom: 0.5rem; }
+        .bond-card .company-name { font-size: 0.875rem; font-weight: 500; color: #f1f5f9; margin-bottom: 0.75rem; } /* Slate 100 */
+        .bond-card .details p { font-size: 0.75rem; color: #cbd5e1; margin-bottom: 0.25rem; line-height: 1.4; } /* Slate 300 */
+        .bond-card .details p strong { color: #f1f5f9; font-weight: 500; } /* Slate 100 */
+        .bond-card .rating-badge { font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.6rem; border-radius: 0.25rem; text-align: center; margin-top: 1rem; align-self: center; min-width: 40px; }
+        /* Risk Level Colors */
+        .risk-low { border-left: 4px solid #10b981; } .risk-low .interest-rate { color: #6ee7b7; } .risk-low .rating-badge { background-color: #059669; color: #d1fae5; } /* Emerald */
+        .risk-medium { border-left: 4px solid #f59e0b; } .risk-medium .interest-rate { color: #fcd34d; } .risk-medium .rating-badge { background-color: #d97706; color: #fef3c7; } /* Amber */
+        .risk-high { border-left: 4px solid #ef4444; } .risk-high .interest-rate { color: #fca5a5; } .risk-high .rating-badge { background-color: #dc2626; color: #fee2e2; } /* Red */
+
+        /* News Sidebar Styling */
+        .news-sidebar { background-color: #1e293b; background-image: linear-gradient(to bottom right, rgba(51, 65, 85, 0.1), rgba(15, 23, 42, 0.1)); border: 1px solid #334155; border-radius: 0.5rem; padding: 1.25rem; height: fit-content; }
+        /* Noticias y Publicaciones View Styling */
+        .news-item, .publication-item { transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out; border-radius: 0.375rem; }
+        .news-item:hover, .publication-item:hover { background-color: #334155; transform: translateX(2px); } /* Slate 700 */
+        .news-item img, .main-news-item img { transition: transform 0.3s ease-in-out; object-fit: cover; }
+        .news-item:hover img, .main-news-item:hover img { transform: scale(1.03); }
+        .main-news-item .news-title { transition: color 0.2s ease-in-out; }
+        .main-news-item:hover .news-title { color: #60a5fa; } /* Blue 400 */
+        .publication-item .publication-title { transition: color 0.2s ease-in-out; }
+        .publication-item:hover .publication-title { color: #60a5fa; } /* Blue 400 */
+        .news-item p, .main-news-item p, .publication-item p { color: #cbd5e1; } /* Slate 300 */
+        .news-item h4, .publication-item h4 { color: #e2e8f0; } /* Slate 200 */
+
+        /* Icon styling */
+        .title-icon { width: 1.125rem; height: 1.125rem; margin-right: 0.5rem; color: #94a3b8; display: inline-block; vertical-align: middle; } /* Slate 400 */
+        .link-icon { width: 0.875rem; height: 0.875rem; margin-left: 0.25rem; display: inline-block; vertical-align: middle; }
+
+        /* Company Info Cards Styling */
+        .info-card {
+            background-color: #1e293b; /* Slate 800 */
+            background-image: linear-gradient(to bottom right, rgba(51, 65, 85, 0.05), rgba(15, 23, 42, 0.05)); /* Even subtler gradient */
+            border: 1px solid #334155; /* Slate 700 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 1.25rem; /* p-5 */
+            color: #cbd5e1; /* text-slate-300 */
+            display: flex;
+            flex-direction: column;
+        }
+        .info-card-title {
+            font-size: 0.75rem; /* text-xs */
+            font-weight: 600; /* font-semibold */
+            color: #64748b; /* text-slate-500 */
+            text-transform: uppercase;
+            letter-spacing: 0.05em; /* tracking-wider */
+            margin-bottom: 0.75rem; /* mb-3 */
+            border-bottom: 1px solid #334155; /* border-b border-slate-700 */
+            padding-bottom: 0.5rem; /* pb-2 */
+        }
+        .info-card-content {
+            font-size: 0.875rem; /* text-sm */
+            color: #cbd5e1; /* text-slate-300 */
+            line-height: 1.6;
+            flex-grow: 1; /* Allow content to take up space */
+        }
+        .info-card-content p { margin-bottom: 0.5rem; }
+        .info-card-content strong { color: #e2e8f0; /* text-slate-200 */ font-weight: 500; }
+        .info-card-content .mini-chart-area {
+            height: 180px; /* Adjusted height for charts */
+            margin-top: 0.5rem;
+        }
+        .kpi-item { /* Styling for individual KPI item in cash flow card */
+            padding: 0.5rem;
+            background-color: rgba(51, 65, 85, 0.2); 
+            border-radius: 0.375rem;
+        }
+
+        .metric-item { /* For Net Margin and Debt Ratio display */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.25rem 0; /* py-1 */
+        }
+        /* Search results dropdown styling */
+        #company-search-results {
+            border-top: none; /* Avoid double border with input */
+        }
+        #company-search-results div {
+            padding: 0.5rem 0.75rem; /* py-2 px-3 */
+            color: #cbd5e1; /* slate-300 */
+            cursor: pointer;
+            font-size: 0.875rem; /* text-sm */
+            border-bottom: 1px solid #334155; /* slate-700 */
+        }
+        #company-search-results div:last-child {
+            border-bottom: none;
+        }
+        #company-search-results div:hover {
+            background-color: #334155; /* slate-700 */
+            color: #ffffff;
+        }
+        /* Market Watch Styling */
+        #market-watch-container {
+            background-color: #1e293b; /* Slate 800 */
+            border: 1px solid #334155; /* Slate 700 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 1rem; /* p-4 */
+            margin-top: 1.5rem; /* mt-6 */
+        }
+        #market-watch-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.8rem; /* Smaller text for this widget */
+        }
+        .market-watch-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start; /* Changed from center to flex-start */
+            padding: 0.6rem 0; /* Increased padding slightly for multiline */
+            border-bottom: 1px solid #334155; /* Slate 700 */
+        }
+        .market-watch-item:last-child {
+            border-bottom: none;
+        }
+        .market-watch-item .company-name {
+            color: #e2e8f0; /* Slate 200 */
+            font-weight: 500; /* medium */
+            flex-basis: 55%; /* Adjusted for more space */
+            white-space: normal; /* Allow wrapping */
+            word-break: break-word; /* Break long words */
+            line-height: 1.3; /* Adjust line height for wrapped text */
+        }
+        .market-watch-item .price-info {
+            flex-basis: 45%; /* Adjusted for less space */
+            text-align: right;
+            flex-shrink: 0; /* Prevent price info from shrinking too much */
+        }
+        .market-watch-item .last-price {
+            color: #cbd5e1; /* Slate 300 */
+            margin-right: 0.5rem; /* mr-2 */
+            display: block; /* Ensure it takes its own line if needed or for consistency */
+            margin-bottom: 0.1rem;
+        }
+        .market-watch-item .price-change {
+            font-weight: 500; /* medium */
+            display: inline-block; /* Keep inline-block if it works, or block */
+            width: auto; /* Let it take necessary width */
+            min-width: 70px; /* Keep min-width for some alignment */
+            text-align: right;
+            font-size: 0.75rem; /* Slightly smaller if needed */
+        }
+        .positive-change {
+            color: #22c55e; /* Green 500 */
+        }
+        .negative-change {
+            color: #ef4444; /* Red 500 */
+        }
+
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-sm">
+
+    <!-- Header Section -->
+    <header class="p-4 shadow-md sticky top-0 z-10">
+        <h1 class="text-4xl font-bold text-slate-100 text-center mb-4">ECUA BURSATIL</h1>
+        <nav class="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <button id="nav-renta-variable" class="nav-button">RENTA VARIABLE</button>
+            <button id="nav-renta-fija" class="nav-button">RENTA FIJA</button>
+            <button id="nav-noticias" class="nav-button">NOTICIAS Y PUBLICACIONES</button>
+        </nav>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow container mx-auto p-6 md:p-8">
+        <!-- Renta Variable View -->
+        <div id="renta-variable-view" class="view-container grid grid-cols-1 md:grid-cols-7 gap-8">
+            <!-- Sidebar for Sector Selection and News -->
+            <aside class="md:col-span-2 card p-5 flex flex-col md:self-start">
+                <div class="mb-4">
+                    <label for="sector-select" class="block text-sm font-medium text-slate-300 mb-1 uppercase tracking-wider">Sector</label>
+                    <select id="sector-select" name="sector" class="w-full p-2 border rounded-md shadow-sm text-sm">
+                        <option value="">Seleccione...</option>
+                        <option value="financiero">Financiero</option>
+                        <option value="comercial">Comercial</option>
+                        <option value="servicio">Servicio</option>
+                        <option value="industrial">Industrial</option>
+                    </select>
+                </div>
+                <div id="sector-items-display" class="flex-grow mt-2 overflow-y-auto pr-1">
+                    <p class="text-xs text-slate-500 mb-2" id="items-placeholder">(Seleccione sector)</p>
+                    <ul id="items-list" class="text-sm space-y-1 list-none pl-0"></ul>
+                </div>
+                <p id="selection-info" class="text-xs text-slate-400 mt-2"></p>
+                <p class="text-xs text-slate-500 mt-4 pt-2 border-t border-slate-700">*Info. referencial.</p>
+
+                <!-- Recent News in Sidebar -->
+                <div class="news-sidebar mt-6 border-t border-slate-700 pt-4">
+                    <h2 class="text-lg font-semibold mb-3 text-slate-100">Noticias Recientes</h2>
+                    <ul class="space-y-5">
+                        <li>
+                            <h4 class="font-medium text-sm text-slate-200 mb-1">Análisis Bursátil</h4>
+                            <p class="text-xs text-slate-300 leading-relaxed">Resumen de las últimas tendencias del mercado ecuatoriano...</p>
+                            <a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a>
+                        </li>
+                        <li>
+                            <h4 class="font-medium text-sm text-slate-200 mb-1">Regulaciones Financieras</h4>
+                            <p class="text-xs text-slate-300 leading-relaxed">Impacto de las recientes medidas en el sector bancario...</p>
+                            <a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a>
+                        </li>
+                        <li>
+                            <h4 class="font-medium text-sm text-slate-200 mb-1">Perspectivas 2025</h4>
+                            <p class="text-xs text-slate-300 leading-relaxed">Proyecciones de crecimiento económico para Ecuador...</p>
+                            <a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a>
+                        </li>
+                         <li>
+                            <h4 class="font-medium text-sm text-slate-200 mb-1">Nuevas Emisiones</h4>
+                            <p class="text-xs text-slate-300 leading-relaxed">Empresas anuncian próximas emisiones de obligaciones...</p>
+                            <a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a>
+                        </li>
+                    </ul>
+                </div>
+                <!-- Market Watch Section -->
+                <div id="market-watch-container" class="mt-6">
+                    <h2 class="text-lg font-semibold mb-3 text-slate-100 border-b border-slate-700 pb-2">Variación de Precios</h2>
+                    <ul id="market-watch-list" class="space-y-1">
+                        <!-- Market watch items will be populated by JavaScript -->
+                    </ul>
+                </div>
+            </aside>
+
+            <!-- Main Chart and Company Info Section -->
+            <section class="md:col-span-5">
+                <div class="card p-5 flex flex-col mb-8">
+                    <!-- Company Header Info -->
+                    <div id="company-header-info" class="flex flex-col mb-4 px-2">
+                        <h2 id="header-company-name" class="text-2xl font-bold text-slate-100">Seleccione Empresa</h2>
+                        <div class="flex items-baseline gap-2 mt-1"> <!-- Adjusted margin-top for spacing -->
+                            <p id="header-last-price" class="text-4xl font-bold text-slate-50">-</p>
+                            <!-- Moved price change and percentage change here -->
+                            <p id="header-price-change" class="text-lg font-semibold text-slate-300">-</p>
+                            <p id="header-percentage-change" class="text-lg font-semibold text-slate-300">-</p>
+                        </div>
+                    </div>
+
+                    <div id="stockChartContainer" class="flex-grow mb-4 relative">
+                        <canvas id="stockChart"></canvas>
+                        <div id="chartLoader">Cargando gráfico...</div>
+                        <div id="chartEmptyMessage">Seleccione hasta 4 empresas para comparar.</div>
+                    </div>
+                    <div class="mb-4 px-2 relative">
+                        <label for="company-search" class="sr-only">Buscar empresa</label>
+                        <input type="text" id="company-search" placeholder="Buscar empresa por nombre..." class="w-full p-2 text-sm bg-slate-700 border border-slate-600 rounded-md shadow-sm text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-blue-400">
+                        <div id="company-search-results" class="absolute z-20 w-full bg-slate-800 border border-slate-600 rounded-md mt-1 max-h-48 overflow-y-auto hidden shadow-lg">
+                            <!-- Search results will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    <div class="text-center space-x-3">
+                        <button id="btn-all" class="time-range-button">Todo</button>
+                        <button id="btn-1a" class="time-range-button">1 Año</button>
+                    </div>
+                </div>
+
+                <!-- Company Info Cards Section (Initially Hidden) -->
+                <div id="company-info-cards-section" class="hidden mt-8 space-y-6">
+                    <div class="info-card">
+                        <h3 class="info-card-title">Perfil de la Empresa</h3>
+                        <div id="info-perfil" class="info-card-content">
+                            <p><strong>Nombre:</strong> <span id="perfil-nombre">-</span></p>
+                            <p><strong>Sector:</strong> <span id="perfil-sector">-</span></p>
+                            <p><strong>Industria:</strong> <span id="perfil-industria">-</span></p>
+                            <p><strong>Fundación:</strong> <span id="perfil-fundacion">-</span></p>
+                            <p class="mt-2 text-xs" id="perfil-descripcion">Descripción no disponible.</p>
+                            </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3 class="info-card-title">Indicadores de Rentabilidad y Crecimiento</h3>
+                        <div class="info-card-content">
+                            <h4 class="text-sm font-medium text-slate-200 mb-2">Ingresos y Margen Neto (Anual)</h4>
+                            <div class="mini-chart-area"><canvas id="ingresos-chart"></canvas></div>
+                            
+                            <div class="mt-6 space-y-2">
+                                <div class="metric-item">
+                                    <span>Margen Neto (%):</span>
+                                    <strong id="metric-net-margin">-</strong>
+                                </div>
+                            </div>
+                             <h4 class="text-sm font-medium text-slate-200 mb-2 mt-6">Evolución del ROE (Return on Equity)</h4>
+                            <div class="mini-chart-area"><canvas id="roe-chart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3 class="info-card-title">Salud Financiera</h3>
+                        <div class="info-card-content">
+                            <div>
+                                <h4 class="text-sm font-medium text-slate-200 mb-2">Activos, Pasivos y Patrimonio (Semestral)</h4>
+                                <div class="mini-chart-area"><canvas id="activos-patrimonio-chart"></canvas></div>
+                            </div>
+                             <div class="mt-6 space-y-2">
+                                <div class="metric-item">
+                                    <span>Endeudamiento (Pasivo/Activo %):</span>
+                                    <strong id="metric-debt-ratio">-</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3 class="info-card-title">Flujo de Efectivo y Métricas Clave (Millones USD)</h3> <!-- MODIFIED TITLE -->
+                        <div id="info-flujo" class="info-card-content grid grid-cols-2 md:grid-cols-4 gap-4 text-center"> <!-- MODIFIED CLASS FOR GRID -->
+                            <div class="kpi-item"><p class="text-xs text-slate-400">Flujo Operativo</p><p class="text-lg font-semibold text-slate-100" id="flujo-operativo">-</p></div>
+                            <div class="kpi-item"><p class="text-xs text-slate-400">Caja Final</p><p class="text-lg font-semibold text-slate-100" id="flujo-caja-final">-</p></div>
+                            <div class="kpi-item"><p class="text-xs text-slate-400">Free Cash Flow</p><p class="text-lg font-semibold text-slate-100" id="flujo-fcf">-</p></div>
+                            <div class="kpi-item"><p class="text-xs text-slate-400">Utilidad Neta Ej.</p><p class="text-lg font-semibold text-slate-100" id="flujo-utilidad-neta">-</p></div>
+                        </div>
+                    </div>
+                    </div>
+            </section>
+        </div>
+
+        <!-- Renta Fija View (Initially Hidden) -->
+        <div id="renta-fija-view" class="view-container hidden">
+             <h2 class="text-3xl font-semibold text-slate-100 mb-8 text-center">Renta Fija - Mercado de Bonos e Inversiones </h2>
+             <div class="grid grid-cols-1 md:grid-cols-5 gap-8">
+                 <section class="md:col-span-4">
+                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" id="bond-cards-container">
+                         <!-- Bond cards will be populated by JavaScript -->
+                     </div>
+                 </section>
+
+                 <aside class="md:col-span-1 news-sidebar mt-6 md:mt-0 md:self-start">
+                     <h2 class="text-lg font-semibold mb-3 border-b border-slate-700 pb-2 text-slate-100">Noticias Recientes</h2>
+                     <ul class="space-y-5">
+                         <li><h4 class="font-medium text-sm text-slate-200 mb-1">Análisis Bursátil</h4><p class="text-xs text-slate-300 leading-relaxed">Resumen de las últimas tendencias del mercado ecuatoriano...</p><a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a></li>
+                         <li><h4 class="font-medium text-sm text-slate-200 mb-1">Regulaciones Financieras</h4><p class="text-xs text-slate-300 leading-relaxed">Impacto de las recientes medidas en el sector bancario...</p><a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a></li>
+                         <li><h4 class="font-medium text-sm text-slate-200 mb-1">Perspectivas 2025</h4><p class="text-xs text-slate-300 leading-relaxed">Proyecciones de crecimiento económico para Ecuador...</p><a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a></li>
+                         <li><h4 class="font-medium text-sm text-slate-200 mb-1">Nuevas Emisiones</h4><p class="text-xs text-slate-300 leading-relaxed">Empresas anuncian próximas emisiones de obligaciones...</p><a href="#" class="text-xs text-blue-400 hover:text-blue-300 hover:underline font-medium inline-flex items-center">Leer más <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a></li>
+                     </ul>
+                 </aside>
+             </div>
+             <div class="text-center mt-10">
+                 <button class="back-button-main">&larr; Volver a Renta Variable</button>
+             </div>
+        </div>
+
+        <!-- Noticias y Publicaciones View (Initially Hidden) -->
+        <div id="noticias-view" class="view-container hidden">
+            <h2 class="text-3xl font-semibold text-slate-100 mb-10 text-center">Noticias y Publicaciones</h2>
+            <div id="main-news-container" class="main-news-item card mb-10 p-6 md:p-8 flex flex-col md:flex-row gap-8 items-center hover:bg-slate-800/50 cursor-pointer">
+                <!-- Main news item populated by JS -->
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                <div class="lg:col-span-2">
+                    <h3 class="text-xl font-semibold text-slate-100 mb-5 border-b border-slate-700 pb-3 flex items-center">
+                        <svg class="title-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z" /></svg>
+                        Otras Noticias
+                    </h3>
+                    <div id="other-news-container" class="space-y-8">
+                        <!-- Other news items populated by JS -->
+                    </div>
+                </div>
+
+                <div class="lg:col-span-1 mt-8 lg:mt-0">
+                    <h3 class="text-xl font-semibold text-slate-100 mb-5 border-b border-slate-700 pb-3 flex items-center">
+                        <svg class="title-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18c-2.305 0-4.408.867-6 2.292m0-14.25v14.25" /></svg>
+                        Publicaciones
+                    </h3>
+                    <div class="space-y-6">
+                        <div class="publication-item p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg">
+                            <h4 class="publication-title font-medium text-slate-200 mb-1.5 leading-snug text-base">Evolución Financiera del top 5 bancos del Ecuador 2024</h4>
+                            <p class="text-xs text-slate-400">Escrito por: Ec. Elian Acosta</p>
+                            <a href="#" class="text-sm text-blue-400 hover:underline mt-2 inline-block font-medium">Ver publicación</a>
+                        </div>
+                         <div class="publication-item p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg">
+                            <h4 class="publication-title font-medium text-slate-200 mb-1.5 leading-snug text-base">Precio de la vivienda en Ecuador sigue a la baja: Análisis Q1 2025</h4>
+                            <p class="text-xs text-slate-400">Escrito por: Ec. Elian Acosta</p>
+                            <a href="#" class="text-sm text-blue-400 hover:underline mt-2 inline-block font-medium">Ver publicación</a>
+                        </div>
+                         <div class="publication-item p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg">
+                            <h4 class="publication-title font-medium text-slate-200 mb-1.5 leading-snug text-base">Importancia de la apertura de datos para estudios estadísticos en Ecuador</h4>
+                            <p class="text-xs text-slate-400">Escrito por: Pedro Castro</p>
+                            <a href="#" class="text-sm text-blue-400 hover:underline mt-2 inline-block font-medium">Ver publicación</a>
+                        </div>
+                         <div class="publication-item p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg">
+                            <h4 class="publication-title font-medium text-slate-200 mb-1.5 leading-snug text-base">Análisis del impacto de las remesas en la economía ecuatoriana 2024</h4>
+                            <p class="text-xs text-slate-400">Escrito por: María Fernández</p>
+                            <a href="#" class="text-sm text-blue-400 hover:underline mt-2 inline-block font-medium">Ver publicación</a>
+                        </div>
+                         <div class="publication-item p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg">
+                            <h4 class="publication-title font-medium text-slate-200 mb-1.5 leading-snug text-base">Perspectivas del sector cacaotero para el segundo semestre 2025</h4>
+                            <p class="text-xs text-slate-400">Escrito por: Ec. Carlos Andrade</p>
+                            <a href="#" class="text-sm text-blue-400 hover:underline mt-2 inline-block font-medium">Ver publicación</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center mt-12">
+                <button class="back-button-main">&larr; Volver a Renta Variable</button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer Section -->
+    <footer class="p-6 mt-10 text-center">
+        <a href="mailto:acostaelian69@gmail.com"
+           class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2.5 px-6 rounded-md shadow transition duration-150 ease-in-out inline-block text-base">
+           Contacto
+        </a>
+        <p class="text-sm text-slate-400 mt-4">&copy; 2025 propiedad de ACOSTA & ASOCIADOS</p>
+    </footer>
+
+    <script>
+    window.addEventListener('DOMContentLoaded', () => {
+        // --- Mock Data Store (Renta Variable) ---
+        // Helper functions to calculate evolutions
+        function calculateNetMarginEvolution(incomeStatement) {
+            if (!incomeStatement || !incomeStatement.totalRevenue || !incomeStatement.netIncome ||
+                incomeStatement.totalRevenue.length !== incomeStatement.netIncome.length) { return []; }
+            return incomeStatement.totalRevenue.map((revenue, index) => {
+                const income = incomeStatement.netIncome[index];
+                return (revenue && revenue !== 0) ? (income / revenue) : 0;
+            });
+        }
+        function calculateRoeEvolution(income, balance) {
+            if (!income || !balance || !income.netIncome || !balance.netWorth ||
+                income.netIncome.length === 0 || !income.labels ||
+                balance.netWorth.length === 0 || !balance.labels) {
+                return [];
+            }
+        
+            const roeValues = [];
+            income.labels.forEach((yearLabel, incomeIndex) => {
+                const currentNetIncome = income.netIncome[incomeIndex];
+                const endOfYearLabel = `2S ${yearLabel}`;
+                const netWorthIndex = balance.labels.indexOf(endOfYearLabel);
+                
+                if (netWorthIndex !== -1 && balance.netWorth[netWorthIndex] && balance.netWorth[netWorthIndex] !== 0) {
+                    roeValues.push(currentNetIncome / balance.netWorth[netWorthIndex]);
+                } else {
+                    roeValues.push(null); 
+                }
+            });
+            return roeValues;
+        }
+
+
+        const companyDataStore = {
+             'default': { labels: [], data: [], label: 'Precio Acción (General)'},
+             'BANCO PICHINCHA': {
+                 labels: ["2-Ene-2024", "4-Ene-2024",'11-Ene-2024', '15-Ene-2024', '16-Ene-2024', '16-Ene-2024','16-Ene-2024','17-Ene-2024', '18-Ene-2024', '23-Ene-2024', '23-Ene-2024','24-Ene-2024','25-Ene-2024', '25-Ene-2024','26-Ene-2024',
+                    '1-Feb-2024','9-Feb-2024','19-Feb-2024',
+                    '14-Mar-2024','18-Mar-2024','19-Mar-2024', '19-Mar-2024', '19-Mar-2024', '21-Mar-2024',
+                    '1-Abr-2024','2-Abr-2024','3,-Abr-2024','5-Abr-2024', '11-Abr-2024', '11-Abr-2024', '11-Abr-2024', '11-Abr-2024', '18-Abr-2024','23-Abr-2024',
+                    '7-May-204','16-May-2024','16-May-2024','17-May-2024','20-May-2024','22-May-2024','22-May-2024',
+                    '3-Jun-2024','3-Jun-2024','4-Jun-2024','6-Jun-2024','6-Jun-2024','6-Jun-2024','6-Jun-2024','7-Jun-2024','10-Jun-2024','11-Jun-2024','18-Jun-2024','19-Jun-2024','19-Jun-2024','28-Jun-2024',
+                    '11-Jul-2024','11-Jul-2024','12-Jul-2024','16-Jul-2024','17-Jul-2024','18-Jul-2024','23-Jul-2024',
+                    '1-Ago-2024','2-Ago-2024','5-Ago-2024','12-Ago-2024','14-Ago-2024','19-Ago-2024','19-Ago-2024','19-Agp-2024','22-Ago-2024','22-Ago-2024',
+                    '2-Sep-2024','4-Sep-2024','4-Sep-2024','4-Sep-2024','9-Sep-2024','18-Sep-2024','19-Sep-2024','24-Sep-2024',
+                    '1-Oct-2024','2-Oct-2024','14-Oct-2024','15-Oct-2024','15-Oct-2024','17-Oct-2024','29-Oct-2024','29-Oct-2024',
+                    '12-Nov-2024','12-Nov-2024','19-Nov-2024',
+                    '2-Dic-2024','3-Dic-2024','4-Dic-2024','13-Dic-2024','16-Dic-2024','24-Dic-2024','26-Dic-2024','30-Dic-2024',
+
+                    '6-Ene-2025','8-Ene-2025','9-Ene-2025','10-Ene-2025','14-Ene-2025','16-Ene-2025','16-Ene-2025','21-Ene-2025','21-Ene-2025','31-Ene-2025',
+                    '3-Feb-2025','4-Feb-2025','10-Feb-2025','11-Feb-2025','11-Feb-2025','11-Feb-2025','11-Feb-2025','13-Feb-2025','14-Feb-2025','21-Feb-2025',
+                    '21-Mar-2025','21-Mar-2025','26-Mar-2025',
+                    '7-Abr-2025','23-Abr-2025','23-Abr-2025','23-Abr-2025','25-Abr-2025','25-Abr-2025','25-Abr-2025','25-Abr-2025','25-Abr-2025',
+                    '1-May-2025','6-May-2025','7-May-2025','8-May-2025','8-May-2025','8-May-2025','19-May-2025','19-May-2025','20-May-2025','28-May-2025','30-May-2025','30-May-2025',
+                    '4-Jun-2025'
+
+
+
+
+
+                 ], 
+                 data: [88, 89,88,88,88,80,80.01,80,83.50,84,82,80,80,80,80,
+                    80,82,82.10,
+                    84,84,84,84,84,80,
+                    80,80,84,80,80,80,80,80,80,80,
+                    82,80,80,80,80,80,80,
+                    80,78,80,80,80,79.99,80,79,83,80,,80,80,80,79,
+                    79,77,79,75,80,77,78,
+                    83,75,77,75,75,77,77,77,75,75,
+                    75,75,75,75,75,75,75,74,
+                    76,75,75,75,75,73,75,75,
+                    75.01,75,78,
+                    80,84,84,75,76,75,79,80,
+
+                    85,80,80,83,84,85,85,85,85,85,
+                    85,86,85,87,85.01,85.01,85,86,87,87,
+                    80,80,87,
+                    80,78,78,78,78,80,80,80,80,
+                    80,80,84,83,80,80,82,85,85,80,90,90,
+                    81
+
+
+
+
+                 ], 
+                 label: 'Banco Pichincha',
+                 profile: { sector: 'Financiero', industry: 'Banca Múltiple', foundation: '1906', description: 'Banco Pichincha es la mayor entidad financiera del Ecuador, con presencia internacional en América y Europa' },
+                 cashFlow: { operative: 120.5, investment: -45.2, financing: -30.1},
+                 balanceSheet: { labels: ["2021", "2022", "2023", "2024"], totalAssets: [13400, 15465, 17048, 19493], totalLiabilities: [12056, 13987, 15242, 17554], netWorth: [1344, 1478, 1805 , 1938] },
+                 incomeStatement: { labels: ["2021", "2022", "2023", "2024"], totalRevenue: [1169, 1351, 1469, 1510], netIncome: [102, 150,185, 150] },
+                 netMargin: 0.1219, debtRatio: 0.799, 
+             },
+             'BANCO BOLIVARIANO': {
+                 labels: ['8-Ene-2024', '8-Ene-24', '27-Feb-2024','6-Mar-2024','15-Mar-2024','1-May-2024','16-May-2024','6-Jun-2024','20-Jun-2024','24-Jun-2024','24-Jun-2024',
+                    '2-Jul-2024','2-Jul-2024','5-Jul-2024','5-Jul-2024','8-Jul-2024','16-Jul-2024','19-Jul-2024','19-Jul-2024',
+                    '1-Ago-2024','2-Ago-2024','16-Ago-2024','16-Ago-2024','16-Ago-2024','20-Ago-2024','26-Ago-2024','26-Ago-2024','28-Ago-2024',
+                    '3-Sep-2024','3-Sep-2024','6-Sep-2024','9-Sep-2024','10-Sep-2024','18-Sep-2024','19-Sep-2024','23-Sep-2024','26-Sep-2024',
+                    '1-Oct-2024','4-Oct-2024','7-Oct-2024','10-Oct-2024','10-Oct-2024','15-Oct-2024','16-Oct-2024','17-Oct-2024','24-Oct-2024','29-Oct-2024',
+                    '6-Nov-2024','13-Nov-2024','14-Nov-2024','15-Nov-2024','18-Nov-2024','19-Nov-2024','26-Nov-2024',
+                    '3-Dic-2024','9-Dic-2024',
+
+                    '6-Ene-2025','10-Ene-2025','10-Ene-2025','15,Ene-2025','27-Ene-2025','27-Ene-2025','27-Ene-2025',
+                    '5-Feb-2025','11-Feb-2025','17-Feb-2025','6-Mar-2025','10-Mar-2025','11-Mar-2025','11-Mar-2025','14-Mar-2025','21-Mar-2025','28-Mar-2025',
+                    '3-Abr-2025','11-Abr-2025','11-Abr-2025','14-Abr-2025','23-Abr-2025','24-Abr-2025','24-Abr-2025','30-Abr-2025',
+                    '6-May-2025','8-May-2025','19-May-2025','19-May-2025','21-May-2025','21-May-2025','26-May-2025','26-May-2025','27-May-2025','28-May-2025',
+                    '11-Jun-2025','13-Jun-2025','27-Jun-2025',
+                    '2-Jul-2025','4-Jul-2025','16-Jul-2025','16-Jul-2025','24-Jul-2025',
+                    '4-Ago-2024','5-Ago-2025','6-Ago-2025','7-Ago-2025','14-Ago-2025','15-Ago-2025','18-Ago-2025'
+                 ], 
+                 data: [1.02,1.02,0.95,0.95,1,1,0.96,0.95,0.95,1.05,1.05,
+                    1.05,1.05,1.03,1.05,0.95,1,1.01,1,1,0.95,0.99,0.99,0.99,1,1,1,1.01,
+                    1,1,1,1.02,1,1,1.08,1,1.08,
+                    1.05,1.02,1.06,1.06,1,1,1,1.11,1.04,1,
+                    1,1,1,1,1.05,1.02,1,1.05,0.95,
+
+                    1.1,1.1,1.1,0.99,1.05,1.05,1.05,1.1,1.1,1.1,
+                    1,1.05,1.1,1.01,1,1.05,1.01,
+                    1.03,1.01,1.05,1.1,1.1,1.03,1.03,1.05,
+                    1.1,1.1,1.07,1.1,1.1,1.05,1,1.05,
+                    1.05, 1.1, 1.05,
+                    1.05, 1.1, 1.11, 1.1, 1.15,
+                    1.1, 1.13, 1.12, 1.15, 1.16, 1.17, 1.18
+
+                 ], 
+                 label: 'Banco Bolivariano',
+                 profile: { sector: 'Financiero', industry: 'Banca Múltiple', foundation: '1979', description: 'Banco Bolivariano es una de las principales instituciones financieras del Ecuador, con un enfoque en innovación y servicio al cliente' },
+                 cashFlow: { operative: 90.2, investment: -30.0, financing: -20.5},
+                 balanceSheet: { labels: [ "2021", "2022", " 2023", " 2024"], totalAssets: [4459, 4594, 4929, 5386], totalLiabilities: [4053, 4143, 4426, 4834], netWorth: [1800, 1850, 503, 552] },
+                 incomeStatement: { labels: ["2021", "2022", "2023", "2024"], totalRevenue: [1240,1123,1211, 1280], netIncome: [40, 55, 65, 66 ] },
+                 netMargin: 0.09375, debtRatio: 0.804,
+             },
+            'BANCO DEL AUSTRO': {
+                labels: ['6-Feb-2024', '6-Mar-2024', '24-Abr-2024', '8-May-2024','21-May-2024','7-Jun-2025','10-Jun','20-Jun-2024','26-Jun-2024','9-Jul-2024',
+                    '14-May-2025','10-Jun-2025','11-Jun-2025','20-Jun-2025','27-Jun-2025','3-Jul-2025','11-Jul-2025','28-Jul-2025','5-Ago-2025','5-Ago-2025','5-Ago-2025','12-Ago-2025','21-Ago-2025','22-Agp-2025'
+                ], 
+                data: [0.5,0.3, 0.5, 0.4, 0.35, 0.4, 0.35, 0.4, 0.4, 0.4,
+                    0.4, 0.39, 0.4, 0.38, 0.4, 0.38, 0.35, 0.4, 0.38, 0.35, 0.38, 0.35, 0.4, 0.38
+                ], 
+                label: 'Banco del Austro',
+                profile: { sector: 'Financiero', industry: 'Banca Múltiple', foundation: '1977', description: ' Banco del Austro es una de las principales entidades financieras del Ecuador, con sede en Cuenca, conocida por ofrecer excelentes servicios financieros' },
+                cashFlow: { operative: 75.0, investment: -25.0, financing: -15.0},
+                balanceSheet: { labels: ["2021","2022","2023", "2024"], totalAssets: [2440, 2444, 2489,2888], totalLiabilities: [2216, 2209,2237,2624], netWorth: [224, 234, 252,264 ] },
+                incomeStatement: { labels: ["2021","2022","2023", "2024"], totalRevenue: [230, 266, 274, 307], netIncome: [12, 13,16, 10] },
+                netMargin: 0.0918, debtRatio: 0.805,
+            },
+            'BANCO GUAYAQUIL': {
+                labels: ['3-Ene-24','3-Ene-2024','3-Ene-2024','9-Ene-2024','10-Ene-2024','10-Ene-2024','11-Ene-2024','12-Ene-2024','12-Ene-2024','16-Ene-2014','16-Ene-2024','16-Ene-2024','16-Ene-2024','16-Ene-2024','16-Ene-2024','16-Ene-2024','17-Ene-2024','17-Ene-2024','18-Ene-2024','19-Ene-2024','19-Ene-2024','19-Ene-2024','19-Ene-2024','19-Ene-2024','22-Ene-2024','22-Ene-2024','24-Ene-2024','26-Ene-2024','29-Ene-2024','29-Ene-2024','29-Ene-2024','29-Ene-2024','30-Ene-2024','31-Ene-2024','31-Ene-2024','31-Ene-2024','31-Ene-2024',
+                    '2-Feb-2024','2-Feb-2024','5-Feb-2024','5-Feb-2024','5-Feb-2024','6-Feb-2024','6-Feb-2024','6-Feb-2024','6-Feb-2024','6-Feb-2024','6-Feb-2024','7-Feb-2024','8-Feb-2024','8-Feb-2024','8-Feb-2024','8-Feb-2024','9-Feb-2024','9-Feb-2024','19-Feb-2024','20-Feb-2024','20-Feb-2024','20-Feb-2024','20-Feb-2024',
+                    '4-Mar-2024','6-Mar-2024','7-Mar-2024','8-Mar-2024','14-Mar-2024','15-Mar-2024','15-Mar-2024','15-Mar-2024','18-Mar-2024','20-Mar-2024','20-Mar-2024','22-Mar-2024','25-Mar-2024','26-Mar-2024','28-Mar-2024',
+                    '1-Abr-2024','1-Abr-2024','1-Abr-2024','2-Abr-2024','2-Abr-2024','3-Abr-2024','3-Abr-2024','4-Abr-2024','4-Abr-2024','8-Abr-2024','8-Abr-2024','9-Abr-2024','9-Abr-2024','10-Abr-20214','10-Abr-2024','10-Abr-2024','10-Abr-2024','11-Abr-2024','11-Abr-2024','11-Abr-2024','12-Abr-2024','15-Abr-2024','15-Abr-2024','15-Abr-2024','15-Abr-2024','15-Abr-2024','15-Abr-2024','16-Abr-2024','17-Abr-2024','17-Abr-2024','17-Abr-2024','17-Abr-2024','17-Abr-2024','18-Abr-2024','18-Abr-2024','19-Abr-2024','22-Abr-2024','24-Abr-2024','25-Abr-2024','29-Abr-2024','29-Abr-2024','30-Abr-2024','30-Abr-2024',
+                    '1-May-2024','6-May-2024','7-May-2024','7-May-2024','7-May-2024','7-May-2024','8-May-2024','8-May-2024','9-May-2024','9-May-2024','9-May-2024','10-May-2024','14-May-2024','14-May-2024','14-May-2024','14-May-2024','14-May-2024','16-May-2024','17-May-2024','17-May-2024','17-May-2024','17-May-2024','20-May-2024','20-May-2024','21-May-2024','22-May-2024','22-May-2024','22-May-2024','22-May-2024','22-May-2024','22-May-2024','22-May-2024','23-May-2024','23-May-2024','27-May-2024','27-May-2024','27-May-2024','27-My-2024','28-May-2024','28-May-2024','28-May-2024','29-May-2024','29-May-2024','29-May-2024','30-May-2024',
+                    '5-Jun-2024','5-Jun-2024','5-Jun-2024','5-Jun-2024','7-Jun-2024','7-Jun-2024','11-Jun-2024','12-Jun-2024','13-Jun-2024','14-Jun-2024','14-Jun-2024','17-jun-2024','17-Jun-2024','18-Jun-2024','18-Jun-2024','18-Jun-2924','18-Jun-2024','20-Jun-2024','21-Jun-2024','21-Jun-2024','21-Jun-2024','25-Jun-2024','25-Jun-2024','25-Jun-2024','28-Jun-2024',
+                    '3-Jul-2024','3-Jul-2024','5-Jul-2024','5-Jul-2024','5-Jul-2024','5-Jul-2024','5-Jul-2024','5-Jul-2024','8-Jul-2024','8-Jul-2024','9-Jul-2024','9-Jul-2024','9-Jul-2024','9-Jul-2024','9-Jul-2024','10-Jul-2024','10-Jul-2024','11-Jul-2024','12-Jul-2024','12-Jul-2024','15-Jul-2024','16-Jul-2024','16-Jul-2024','17-Jul-2024','17-Jul-2024','17-Jul-2024','17-Jul-2024','19-Jul-2024','22-Jul-2024','22-Jul-2024','23-Jul-2024','23-Jul-2024','23-Jul-2024','24-Jul-2024','24-Jul-2024','24-Jul-2024','26-Jul-2024','26-Jul-2024','26-Jul-2024','29-Jul-2024','30-Jul-2024','30-Jul-2024','30-Jul-2024','30-Jul-2024','30-Jul-2024','31-Jul-2024',
+                    '1-Ago-2024','1-Ago-2024','2-Ago-2024','2-Ago-2024','2-Ago-2024','6-Ago-2024','6-Ago-2024','6-Ago-2024','8-Ago-2024','8-Ago-2024','12-Ago-2024','12-Ago-2024','14-Ago-2024','14-Ago-2024','14-Ago-2024','15-Ago-2024','15-Ago-2024','15-Ago-2024','15-Ago-2024','19-Ago-2024','19-Ago-2024','19-Ago-2024','20-Ago-2024','20-Ago-2024','20-Ago-2024','20-Ago-2024','21-Ago-2024','21-Ago-2024','22-Ago-2024','22-Ago-2024','23-Ago-2024','23-Ago-2023','23-Ago-2024','23-Ago-2024','26-Ago-2024','27-Ago-2024','27-Ago-2024','27-Ago-2024','28-Ago-2024','28-Ago-2024','30-Ago-2024','30-Ago-2024',
+                    '3-Sep-2024','3-Sep-2024','3-Sep-2024','4-Sep-2024','4-Sep-2024','5-Sep-2024','5-Sep-2024','5-Sep-2024','6-Sep-2024','6-Sep-2024','6-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','9-Sep-2024','10-Sep-2024','10-Sep-2024','10-Sep-2024','11-Sep-2024','12-Sep-2024','13-Sep-2024','13-Sep-2024','13-Sep-2024','13-Sep-2024','16-Sep-2024','17-Sep-2024','17-Sep-2024','18-Sep-2024','18-Sep-2024','18-Sep-2024','18-Sep-2024','19-Sep-2024','19-Sep-2024','20-Sep-2024','20-Sep-2024','24-Sep-2024','26-Sep-2024','27-Sep-2024','30-Sep-2024','30-Sep-2024','30-Sep-2024',
+                    '1-Oct-2024','1-Oct-2024','1-Oct-2024','1-Oct-2024','1-Oct-2024','1-Oct-2024','2-Oct-2024','8-Oct-2024','8-Oct-2024','8-Oct-2024','8-Oct-2024','8-Oct-2024','9-Oct-2024','9-Oct-2024','9-Oct-2024','9-Oct-2024','14-Oct-2024','14-Oct-2024','15-Oct-2024','15-Oct-2024','15-Oct-2024','15-Oct-2024','16-Oct-2024','16-Oct-2024','18-Oct-2024',
+
+
+
+                ], 
+                data: [1,1,1,1,1,,1,1,1,1,1,2,2,2,2,3,3,3,3,3,3],
+                label: 'Banco Guayaquil',
+                profile: { sector: 'Financiero', industry: 'Banca Múltiple', foundation: '1923', description: 'Banco de Guayaquil es una de las instituciones financieras más grandes y tradicionales del Ecuador, con una amplia red de servicios y soluciones innovadoras que impulsan la inclusión financiera del país' },
+                cashFlow: { operative: 150.3, investment: -55.8, financing: -40.1},
+                balanceSheet: { labels: ["2021", "2022", "2023", "2024"], totalAssets: [52399, 56886, 60759, 68925], totalLiabilities: [46895, 50836, 54052, 61801], netWorth: [5503, 6050, 6706, 7124] },
+                incomeStatement: { labels: ["2021","2022","2023", "2024"], totalRevenue: [5363,6138,7302,8264], netIncome: [387,664,738,660] },
+                netMargin: 0.1077, debtRatio: 0.809,
+            },
+            'BANCO DE MACHALA': {
+                labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [15, 16, 15.5, 17, 18], label: 'Banco de Machala',
+                profile: { sector: 'Financiero', industry: 'Banca Múltiple', foundation: '1962', description: 'Banco de Machala es una entidad financiera ecuatoriana reconocida por su solidez y trayectoria, con enfoque en el desarrollo económico regional y apoyo al sector empresarial y agrícola' },
+                cashFlow: { operative: 60.0, investment: -20.0, financing: -10.0},
+                balanceSheet: { labels: ["2021","2022","2023","2024"], totalAssets: [966, 1030, 1109, 1124], totalLiabilities: [894, 952, 1026, 1038], netWorth: [72, 77, 76, 82] },
+                incomeStatement: { labels: ["2021","2022","2023", "2024"], totalRevenue: [78, 87,102, 116], netIncome: [3.3, 6, 6.25, 4.1 ] },
+                netMargin: 0.0923, debtRatio: 0.804,
+            },
+            'CERVECERIA NACIONAL CN SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [50,52,51,53,55], label: 'Cervecería Nacional', profile: { sector: 'Comercial', industry: 'Bebidas', foundation: '1887', description: 'Principal productora de cerveza en Ecuador.'}, cashFlow: { operative: 180, investment: -60, financing: -40}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [2500,2550,2600,2650], totalLiabilities: [1500,1530,1550,1550], netWorth: [1000,1020,1050,1100]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [1200,1250], netIncome: [150,160]}, netMargin: 0.128, debtRatio: 0.585 },
+            'CONTINENTAL TIRE ANDINA SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [35,36,35.5,37,38], label: 'Continental Tire', profile: { sector: 'Comercial', industry: 'Automotriz', foundation: '1954', description: 'Fabricante y comercializador de neumáticos.'}, cashFlow: { operative: 60, investment: -25, financing: -15}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [800,820,850,870], totalLiabilities: [400,410,420,420], netWorth: [400,410,430,450]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [450,470], netIncome: [30,35]}, netMargin: 0.0745, debtRatio: 0.483 },
+            'CORPORACION FAVORITA CA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [60,62,61,63,65], label: 'Corporación Favorita', profile: { sector: 'Comercial', industry: 'Retail', foundation: '1952', description: 'Líder en el sector de supermercados y retail en Ecuador.'}, cashFlow: { operative: 250, investment: -100, financing: -70}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [3500,3600,3700,3800], totalLiabilities: [1800,1850,1900,1900], netWorth: [1700,1750,1800,1900]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [2800,3000], netIncome: [200,220]}, netMargin: 0.0733, debtRatio: 0.5 },
+            'INGENIO AZUCARERO DEL NORTE': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [28,29,28,30,31], label: 'Ingenio Azucarero Norte', profile: { sector: 'Comercial', industry: 'Alimentos', foundation: '1960', description: 'Productor y comercializador de azúcar.'}, cashFlow: { operative: 40, investment: -15, financing: -10}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [600,610,620,630], totalLiabilities: [300,305,310,310], netWorth: [300,305,310,320]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [300,320], netIncome: [20,22]}, netMargin: 0.06875, debtRatio: 0.492 },
+            'ALICOSTA BK HOLDING SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [12,13,12.5,14,15], label: 'Alicosta BK Holding', profile: { sector: 'Servicio', industry: 'Holdings', foundation: '2000', description: 'Grupo holding con inversiones en diversos sectores.'}, cashFlow: { operative: 20, investment: -5, financing: -3}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [300,310,320,330], totalLiabilities: [100,105,110,110], netWorth: [200,205,210,220]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [80,85], netIncome: [8,9]}, netMargin: 0.1059, debtRatio: 0.333 },
+            'BERAGE BRAND PATENTS SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [8,9,8.5,10,11], label: 'Berage Brand Patents', profile: { sector: 'Servicio', industry: 'Propiedad Intelectual', foundation: '2010', description: 'Gestión y registro de patentes y marcas.'}, cashFlow: { operative: 10, investment: -2, financing: -1}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [50,55,60,65], totalLiabilities: [10,12,15,15], netWorth: [40,43,45,50]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [20,22], netIncome: [5,6]}, netMargin: 0.2727, debtRatio: 0.231 },
+            'BOLSA DE VALORES DE GUAYAQUIL': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [5,5.2,5.1,5.3,5.5], label: 'Bolsa de Guayaquil', profile: { sector: 'Servicio', industry: 'Mercado de Valores', foundation: '1969', description: 'Principal bolsa de valores de Guayaquil.'}, cashFlow: { operative: 3, investment: -1, financing: -0.5}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [20,21,22,23], totalLiabilities: [5,5,6,6], netWorth: [15,16,16,17]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [10,11], netIncome: [2,2.5]}, netMargin: 0.2273, debtRatio: 0.261 },
+            'BOLSA DE VALORES DE QUITO': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [4,4.2,4.1,4.3,4.5], label: 'Bolsa de Quito', profile: { sector: 'Servicio', industry: 'Mercado de Valores', foundation: '1969', description: 'Principal bolsa de valores de Quito.'}, cashFlow: { operative: 2.5, investment: -0.8, financing: -0.4}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [18,19,20,21], totalLiabilities: [4,4,5,5], netWorth: [14,15,15,16]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [9,9.5], netIncome: [1.8,2]}, netMargin: 0.2105, debtRatio: 0.238 },
+            'BRIKAPITAL SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [10,11,10.5,12,13], label: 'Brikapital', profile: { sector: 'Servicio', industry: 'Inversiones', foundation: '2015', description: 'Empresa de inversiones y capital de riesgo.'}, cashFlow: { operative: 15, investment: -8, financing: -2}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [100,105,110,120], totalLiabilities: [30,32,35,35], netWorth: [70,73,75,85]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [30,35], netIncome: [6,7]}, netMargin: 0.20, debtRatio: 0.292 },
+            'HOLCIM ECUADOR SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [45,46,45.5,47,48], label: 'Holcim Ecuador', profile: { sector: 'Industrial', industry: 'Construcción', foundation: '1921', description: 'Líder en producción de cemento y materiales de construcción.'}, cashFlow: { operative: 150, investment: -70, financing: -30}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [1200,1250,1300,1350], totalLiabilities: [500,520,530,530], netWorth: [700,730,770,820]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [900,950], netIncome: [100,110]}, netMargin: 0.1158, debtRatio: 0.393 },
+            'INVERSANCARLOS SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [20,20.5,20.2,21,21.5], label: 'Inversancarlos', profile: { sector: 'Industrial', industry: 'Agroindustrial', foundation: '1970', description: 'Producción y exportación de productos agrícolas.'}, cashFlow: { operative: 30, investment: -10, financing: -5}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [250,255,260,270], totalLiabilities: [100,102,105,105], netWorth: [150,153,155,165]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [150,160], netIncome: [15,17]}, netMargin: 0.10625, debtRatio: 0.389 },
+            'TEKAFUTURO SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [15,15.5,15.2,16,16.5], label: 'Tekafuturo', profile: { sector: 'Industrial', industry: 'Tecnología', foundation: '2005', description: 'Desarrollo de soluciones tecnológicas para la industria.'}, cashFlow: { operative: 10, investment: -4, financing: -2}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [80,85,90,95], totalLiabilities: [20,22,25,25], netWorth: [60,63,65,70]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [40,45], netIncome: [6,7]}, netMargin: 0.1556, debtRatio: 0.263 },
+            'RESERVA FORESTAL (REFOREST) SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [8,8.2,8.1,8.3,8.5], label: 'Reforest SA', profile: { sector: 'Industrial', industry: 'Forestal', foundation: '1995', description: 'Manejo y explotación de reservas forestales.'}, cashFlow: { operative: 5, investment: -2, financing: -1}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [150,155,160,165], totalLiabilities: [40,42,45,45], netWorth: [110,113,115,120]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [25,28], netIncome: [3,3.5]}, netMargin: 0.125, debtRatio: 0.273 },
+            'MERIZA SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [22,23,22.5,24,25], label: 'Meriza SA', profile: { sector: 'Industrial', industry: 'Manufactura', foundation: '1988', description: 'Fabricación de productos metálicos.'}, cashFlow: { operative: 25, investment: -12, financing: -6}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [200,210,220,230], totalLiabilities: [80,85,90,90], netWorth: [120,125,130,140]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [120,130], netIncome: [10,12]}, netMargin: 0.0923, debtRatio: 0.391 },
+            'RIO CONGO FORESTAL SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [7,7.2,7.1,7.3,7.5], label: 'Rio Congo Forestal', profile: { sector: 'Industrial', industry: 'Forestal', foundation: '2002', description: 'Empresa dedicada a la silvicultura y producción maderera.'}, cashFlow: { operative: 4, investment: -1.5, financing: -0.8}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [130,135,140,145], totalLiabilities: [30,32,35,35], netWorth: [100,103,105,110]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [20,22], netIncome: [2,2.5]}, netMargin: 0.1136, debtRatio: 0.241 },
+            'SIEMPRE VERDE SA': { labels: ['Ene-24', 'Feb-24', 'Mar-24', 'Abr-24', 'May-24'], data: [9,9.2,9.1,9.3,9.5], label: 'Siempre Verde', profile: { sector: 'Industrial', industry: 'Agroindustrial', foundation: '1999', description: 'Cultivo y comercialización de productos orgánicos.'}, cashFlow: { operative: 6, investment: -2.5, financing: -1.2}, balanceSheet: {labels: ["1S 2023", "2S 2023", "1S 2024", "2S 2024"], totalAssets: [90,95,100,105], totalLiabilities: [25,27,30,30], netWorth: [65,68,70,75]}, incomeStatement: {labels: ["2023", "2024"], totalRevenue: [30,33], netIncome: [3.5,4]}, netMargin: 0.1212, debtRatio: 0.286 },
+        };
+
+        // Add calculated evolutions and other cash flow KPIs to each company
+        for (const key in companyDataStore) {
+            if (companyDataStore.hasOwnProperty(key) && companyDataStore[key].incomeStatement && companyDataStore[key].cashFlow) {
+                const company = companyDataStore[key];
+                company.incomeStatement.netMarginEvolution = calculateNetMarginEvolution(company.incomeStatement);
+                company.roeEvolution = calculateRoeEvolution(company.incomeStatement, company.balanceSheet);
+                
+                // Calculate additional cash flow KPIs
+                const cf = company.cashFlow;
+                cf.variationNetCash = (cf.operative || 0) + (cf.investment || 0) + (cf.financing || 0);
+                cf.freeCashFlow = (cf.operative || 0) + (cf.investment || 0); // Approximation
+                cf.finalCash = cf.variationNetCash; // Assuming starting cash is 0 for this simple display or it's the variation itself
+                
+                if (company.incomeStatement.netIncome && company.incomeStatement.netIncome.length > 0) {
+                    cf.netIncomeExercise = company.incomeStatement.netIncome[company.incomeStatement.netIncome.length - 1];
+                } else {
+                    cf.netIncomeExercise = null;
+                }
+            }
+        }
+
+
+        // --- State Variables ---
+        let selectedCompanies = ["BANCO PICHINCHA"];
+        const MAX_SELECTED_COMPANIES = 4;
+        let currentTimeRange = 'ALL';
+        // Se cambiaron los colores del gráfico a verde, naranja, azul y morado, según la solicitud del usuario.
+        const chartColors = ['#10b981', '#f59e0b', '#60a5fa', '#8b5cf6'];
+        let miniChartInstances = {};
+
+        // --- Chart.js Setup (Main Chart) ---
+        const ctx = document.getElementById('stockChart')?.getContext('2d');
+        let stockChartInstance = null;
+        if (ctx) {
+            try {
+                stockChartInstance = new Chart(ctx, {
+                    type: 'line', data: { labels: [], datasets: [] },
+                    options: { 
+                        responsive: true, 
+                        maintainAspectRatio: false, 
+                        plugins: { 
+                            legend: { 
+                                display: true, 
+                                position: 'top', 
+                                align: 'start', 
+                                labels: { 
+                                    boxWidth: 12, 
+                                    padding: 15, 
+                                    color: '#e2e8f0', 
+                                    font: { size: 12 } 
+                                } 
+                            }, 
+                            tooltip: { 
+                                enabled: true, 
+                                mode: 'index', 
+                                intersect: false, 
+                                backgroundColor: 'rgba(30, 41, 59, 0.9)', 
+                                titleColor: '#f1f5f9', 
+                                bodyColor: '#cbd5e1', 
+                                titleFont: { family: 'Inter', weight: '600', size: 13 }, 
+                                bodyFont: { family: 'Inter', size: 11 }, 
+                                padding: 10, 
+                                cornerRadius: 4, 
+                                displayColors: true, 
+                                boxPadding: 4, 
+                                borderColor: '#334155', 
+                                borderWidth: 1, 
+                                callbacks: { 
+                                    title: function(context) { return context[0].dataset.label; }, 
+                                    label: function(context) { return `Precio: $${context.parsed.y.toFixed(2)}`; }, 
+                                    afterLabel: function(context) { return `Fecha: ${context.label}`; } 
+                                } 
+                            } 
+                        }, 
+                        scales: { 
+                            y: { 
+                                beginAtZero: false, 
+                                grid: { color: '#334155', borderColor: '#334155' }, 
+                                ticks: { color: '#94a3b8', font: {size: 10} } 
+                            }, 
+                            x: { 
+                                grid: { display: false, borderColor: '#334155' }, 
+                                ticks: { color: '#94a3b8', font: {size: 10}, maxRotation: 45, minRotation: 45, autoSkip: true, maxTicksLimit: 4 } 
+                            } 
+                        }, 
+                        hover: { 
+                            mode: 'nearest', 
+                            intersect: false 
+                        }, 
+                        animation: { 
+                            duration: 500 
+                        },
+                        elements: {
+                            point: {
+                                radius: 0, // Default radius for points
+                                hoverRadius: 5, // Radius on hover
+                                hitRadius: 10, // Increase hit area for easier hover
+                                hoverBorderWidth: 2 // Border width on hover
+                            }
+                        }
+                    }
+                });
+            } catch (error) { console.error("Error initializing Chart.js:", error); const chartContainer = document.getElementById('stockChartContainer'); if (chartContainer) { chartContainer.innerHTML = '<p class="text-center text-red-400">Error al cargar el gráfico.</p>'; } }
+        } else { const rvView = document.getElementById('renta-variable-view'); if(rvView && !rvView.classList.contains('hidden')) { console.error("Canvas element with ID 'stockChart' not found in Renta Variable view."); } }
+
+        // --- Page Navigation & Functionality ---
+        const rentaVariableView = document.getElementById('renta-variable-view');
+        const rentaFijaView = document.getElementById('renta-fija-view');
+        const noticiasView = document.getElementById('noticias-view');
+        const allViews = [rentaVariableView, rentaFijaView, noticiasView];
+        const navButtons = { 'renta-variable': document.getElementById('nav-renta-variable'), 'renta-fija': document.getElementById('nav-renta-fija'), 'noticias': document.getElementById('nav-noticias'), };
+        function showView(viewToShow, viewId) { allViews.forEach(view => { if (view && !view.classList.contains('hidden')) { view.classList.add('opacity-0'); } }); setTimeout(() => { allViews.forEach(view => { if (view) view.classList.add('hidden'); }); Object.values(navButtons).forEach(button => button?.classList.remove('active')); if (viewId && navButtons[viewId]) { navButtons[viewId].classList.add('active'); } if (viewToShow) { viewToShow.classList.remove('hidden'); void viewToShow.offsetWidth; viewToShow.classList.remove('opacity-0'); window.scrollTo(0, 0); } else { console.error("Attempted to show a view that doesn't exist or is null."); if(rentaVariableView) { rentaVariableView.classList.remove('hidden'); void rentaVariableView.offsetWidth; rentaVariableView.classList.remove('opacity-0'); navButtons['renta-variable']?.classList.add('active'); } } }, 150); }
+        navButtons['renta-variable']?.addEventListener('click', () => showView(rentaVariableView, 'renta-variable'));
+        navButtons['renta-fija']?.addEventListener('click', () => { showView(rentaFijaView, 'renta-fija'); populateBondCards(); });
+        navButtons['noticias']?.addEventListener('click', () => { showView(noticiasView, 'noticias'); populateNewsAndPublications(); });
+        document.querySelectorAll('.back-button-main').forEach(button => { button.addEventListener('click', () => showView(rentaVariableView, 'renta-variable')); });
+
+        // --- Renta Variable Specific Functionality ---
+        try {
+            const rvView = document.getElementById('renta-variable-view');
+            if (rvView) {
+                const sectorSelect = document.getElementById('sector-select');
+                const itemsList = document.getElementById('items-list');
+                const itemsPlaceholder = document.getElementById('items-placeholder');
+                const selectionInfo = document.getElementById('selection-info');
+                const chartLoader = document.getElementById('chartLoader');
+                const chartEmptyMessage = document.getElementById('chartEmptyMessage');
+                const companyInfoCardsSection = document.getElementById('company-info-cards-section');
+                const companySearchInput = document.getElementById('company-search');
+                const searchResultsContainer = document.getElementById('company-search-results');
+
+                // Elements for company header info
+                const headerCompanyName = document.getElementById('header-company-name');
+                const headerLastPrice = document.getElementById('header-last-price');
+                const headerPriceChange = document.getElementById('header-price-change');
+                const headerPercentageChange = document.getElementById('header-percentage-change');
+
+                function toggleChartLoader(visible) { if (chartLoader) { chartLoader.classList.toggle('visible', visible); } }
+                function toggleEmptyMessage(visible) { if (chartEmptyMessage) { chartEmptyMessage.classList.toggle('visible', visible); } if(ctx?.canvas) { ctx.canvas.style.opacity = visible ? '0' : '1'; } }
+                function updateSelectionInfo() { if (selectionInfo) { selectionInfo.textContent = `Seleccionadas: ${selectedCompanies.length} de ${MAX_SELECTED_COMPANIES}`; } }
+                function getSectorItems(sector) { if (sector === 'financiero') { return ["BANCO PICHINCHA", "BANCO BOLIVARIANO", "BANCO DEL AUSTRO", "BANCO GUAYAQUIL", "BANCO DE MACHALA"]; } else if (sector === 'comercial') { return ['CERVECERIA NACIONAL CN SA', 'CONTINENTAL TIRE ANDINA SA', 'CORPORACION FAVORITA CA', 'INGENIO AZUCARERO DEL NORTE']; } else if (sector === 'servicio') { return ["ALICOSTA BK HOLDING SA", "BERAGE BRAND PATENTS SA", "BOLSA DE VALORES DE GUAYAQUIL", "BOLSA DE VALORES DE QUITO", "BRIKAPITAL SA"]; } else if (sector === 'industrial') { return ["HOLCIM ECUADOR SA", "INVERSANCARLOS SA", "TEKAFUTURO SA", "RESERVA FORESTAL (REFOREST) SA", "MERIZA SA", "RIO CONGO FORESTAL SA", "SIEMPRE VERDE SA"]; } else { return []; } }
+                function renderCombinedChart(canvasId, barDatasetsConfig, lineDatasetConfig, labels) { const miniCtx = document.getElementById(canvasId)?.getContext('2d'); if (!miniCtx) { console.warn(`Canvas not found for mini chart: ${canvasId}`); return; } if (miniChartInstances[canvasId]) { miniChartInstances[canvasId].destroy(); } const datasets = [...barDatasetsConfig]; if (lineDatasetConfig) { datasets.push(lineDatasetConfig); } const scalesConfig = { x: { grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: { size: 9 } } }, y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: { size: 9 }, callback: function(value) { return value + 'M'; } }, title: { display: true, text: 'Millones USD', color: '#94a3b8', font: { size: 10 } } } }; if (lineDatasetConfig) { scalesConfig.y1 = { type: 'linear', display: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: chartColors[2], font: { size: 9 }, callback: function(value) { return (value * 100).toFixed(1) + '%'; } }, title: { display: true, text: 'Margen Neto %', color: chartColors[2], font: { size: 10 } } }; } miniChartInstances[canvasId] = new Chart(miniCtx, { type: 'bar', data: { labels: labels, datasets: datasets }, options: { responsive: true, maintainAspectRatio: false, scales: scalesConfig, plugins: { legend: { display: true, position: 'bottom', labels: { color: '#94a3b8', boxWidth: 10, padding: 10, font: { size: 10 } } }, tooltip: { enabled: true, mode: 'index', intersect: false, callbacks: { label: function(context) { let label = context.dataset.label || ''; if (label) { label += ': '; } if (context.parsed.y !== null) { if (context.dataset.yAxisID === 'y1') { label += (context.parsed.y * 100).toFixed(2) + '%'; } else { label += context.parsed.y + 'M'; } } return label; } } } }, animation: false } }); }
+                
+                function updateCompanyInfoCards() {
+                    if (!companyInfoCardsSection) return;
+                    if (selectedCompanies.length > 0) {
+                        const primaryCompanyKey = selectedCompanies[0];
+                        const primaryCompany = companyDataStore[primaryCompanyKey];
+                        if (primaryCompany && primaryCompany.profile) {
+                            document.getElementById('perfil-nombre').textContent = primaryCompany.label || primaryCompanyKey;
+                            document.getElementById('perfil-sector').textContent = primaryCompany.profile.sector || '-';
+                            document.getElementById('perfil-industria').textContent = primaryCompany.profile.industry || '-';
+                            document.getElementById('perfil-fundacion').textContent = primaryCompany.profile.foundation || '-';
+                            document.getElementById('perfil-descripcion').textContent = primaryCompany.profile.description || 'Descripción no disponible.';
+                           
+                            // Populate Cash Flow KPIs
+                            const cf = primaryCompany.cashFlow || {};
+                            document.getElementById('flujo-operativo').textContent = cf.operative?.toFixed(1) || '-';
+                            document.getElementById('flujo-caja-final').textContent = cf.finalCash?.toFixed(1) || '-';
+                            document.getElementById('flujo-fcf').textContent = cf.freeCashFlow?.toFixed(1) || '-';
+                            document.getElementById('flujo-utilidad-neta').textContent = cf.netIncomeExercise?.toFixed(1) || '-';
+
+                            if (primaryCompany.incomeStatement) {
+                                const barDatasets = [ { type: 'bar', label: 'Ing. Totales', data: primaryCompany.incomeStatement.totalRevenue || [], backgroundColor: chartColors[0], barPercentage: 0.7, categoryPercentage: 0.6, yAxisID: 'y' }, { type: 'bar', label: 'Ing. Netos', data: primaryCompany.incomeStatement.netIncome || [], backgroundColor: chartColors[1], barPercentage: 0.7, categoryPercentage: 0.6, yAxisID: 'y' } ];
+                                const lineDataset = { type: 'line', label: 'Margen Neto', data: primaryCompany.incomeStatement.netMarginEvolution || [], borderColor: chartColors[2], backgroundColor: chartColors[2] + '33', tension: 0.3, fill: false, yAxisID: 'y1', pointRadius: 3, pointHoverRadius: 5 };
+                                renderCombinedChart('ingresos-chart', barDatasets, lineDataset, primaryCompany.incomeStatement.labels || ["2023", "2024"]);
+                            }
+                            const netMarginEl = document.getElementById('metric-net-margin');
+                            const debtRatioEl = document.getElementById('metric-debt-ratio');
+                            if (netMarginEl && primaryCompany.incomeStatement && primaryCompany.incomeStatement.netMarginEvolution && primaryCompany.incomeStatement.netMarginEvolution.length > 0) { const latestNetMargin = primaryCompany.incomeStatement.netMarginEvolution[primaryCompany.incomeStatement.netMarginEvolution.length - 1]; netMarginEl.textContent = latestNetMargin ? (latestNetMargin * 100).toFixed(1) + '%' : '-'; } else if (netMarginEl) { netMarginEl.textContent = primaryCompany.netMargin ? (primaryCompany.netMargin * 100).toFixed(1) + '%' : '-'; }
+                            if (debtRatioEl) { debtRatioEl.textContent = primaryCompany.debtRatio ? (primaryCompany.debtRatio * 100).toFixed(0) + '%' : '-'; }
+                            if (primaryCompany.balanceSheet) { const balanceSheetCtx = document.getElementById('activos-patrimonio-chart')?.getContext('2d'); if (balanceSheetCtx) { if (miniChartInstances['activos-patrimonio-chart']) { miniChartInstances['activos-patrimonio-chart'].destroy(); } miniChartInstances['activos-patrimonio-chart'] = new Chart(balanceSheetCtx, { type: 'bar', data: { labels: primaryCompany.balanceSheet.labels || [], datasets: [ { label: 'Activos Totales', data: primaryCompany.balanceSheet.totalAssets || [], backgroundColor: chartColors[1], barPercentage: 0.6, categoryPercentage: 0.7 }, { label: 'Pasivos Totales', data: primaryCompany.balanceSheet.totalLiabilities || [], backgroundColor: '#ef4444', barPercentage: 0.6, categoryPercentage: 0.7 }, { label: 'Patrimonio Neto', data: primaryCompany.balanceSheet.netWorth || [], backgroundColor: chartColors[0], barPercentage: 0.6, categoryPercentage: 0.7 } ] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: {size: 9} } }, y: { grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: {size: 9}, callback: function(value) { return value + 'M';} } } }, plugins: { legend: { display: true, position: 'bottom', labels: {color: '#94a3b8', boxWidth: 10, padding:10, font: {size: 10}}}, tooltip: { enabled: true, mode: 'index', intersect: false, callbacks: { label: function(context) { let label = context.dataset.label || ''; if (label) { label += ': '; } if (context.parsed.y !== null) { label += context.parsed.y + 'M';} return label; } } } }, animation: false } }); } }
+                            if (primaryCompany.roeEvolution) { const roeCtx = document.getElementById('roe-chart')?.getContext('2d'); if (roeCtx) { if (miniChartInstances['roe-chart']) { miniChartInstances['roe-chart'].destroy(); } miniChartInstances['roe-chart'] = new Chart(roeCtx, { type: 'line', data: { labels: primaryCompany.incomeStatement.labels || [], datasets: [{ label: 'ROE', data: primaryCompany.roeEvolution, borderColor: chartColors[3], backgroundColor: chartColors[3] + '33', tension: 0.3, fill: true }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: {size: 9} } }, y: { grid: { color: 'rgba(100, 116, 139, 0.2)' }, ticks: { color: '#94a3b8', font: {size: 9}, callback: function(value) { return (value * 100).toFixed(1) + '%'; } } } }, plugins: { legend: { display: false }, tooltip: { enabled: true, callbacks: { label: function(context) { return `ROE: ${(context.parsed.y * 100).toFixed(2)}%`; } } } }, animation: false } }); } }
+                            companyInfoCardsSection.classList.remove('hidden');
+                        } else { companyInfoCardsSection.classList.add('hidden'); }
+                    } else { companyInfoCardsSection.classList.add('hidden'); }
+                }
+
+                function populateItemsList(sector) { if (!itemsList) return; itemsList.innerHTML = ''; const sectorItems = getSectorItems(sector); if (sector && sectorItems.length > 0) { if(itemsPlaceholder) itemsPlaceholder.style.display = 'none'; sectorItems.forEach(itemText => { const li = document.createElement('li'); li.className = 'sector-item hover:bg-slate-700 hover:text-slate-50 cursor-pointer rounded text-xs'; li.style.borderLeft = '4px solid transparent'; li.dataset.company = itemText; li.innerHTML = ` <span class="company-name-text">${itemText}</span> <svg class="check-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"> <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" /> </svg> `; li.addEventListener('click', handleItemClick); const index = selectedCompanies.indexOf(itemText); if (index > -1) { li.classList.add('selected'); li.style.borderLeftColor = chartColors[index % chartColors.length]; } itemsList.appendChild(li); }); } else { itemsList.innerHTML = `<li class="empty-item p-2 text-center">(No hay empresas en este sector)</li>`; if(itemsPlaceholder) itemsPlaceholder.style.display = 'none'; } }
+                sectorSelect?.addEventListener('change', function() { toggleChartLoader(true); const selectedSector = this.value; const sectorItems = getSectorItems(selectedSector); if (sectorItems.length > 0) { selectedCompanies = [sectorItems[0]]; } else { selectedCompanies = []; } updateSelectionInfo(); populateItemsList(selectedSector); document.querySelectorAll('#items-list li').forEach((li, i) => { if (selectedCompanies.includes(li.dataset.company)) { li.classList.add('selected'); li.style.borderLeftColor = chartColors[selectedCompanies.indexOf(li.dataset.company) % chartColors.length]; } else { li.classList.remove('selected'); li.style.borderLeftColor = 'transparent'; } }); if (stockChartInstance) { setTimeout(() => { updateChartDisplay(); }, 50); } else { toggleChartLoader(false); } });
+                function handleItemClick() { toggleChartLoader(true); const companyName = this.dataset.company; const index = selectedCompanies.indexOf(companyName); if (index > -1) { selectedCompanies.splice(index, 1); this.classList.remove('selected'); this.style.borderLeftColor = 'transparent'; document.querySelectorAll('#items-list li.selected').forEach((li, i) => { li.style.borderLeftColor = chartColors[i % chartColors.length]; }); } else { if (selectedCompanies.length < MAX_SELECTED_COMPANIES) { selectedCompanies.push(companyName); this.classList.add('selected'); const colorIndex = selectedCompanies.length - 1; this.style.borderLeftColor = chartColors[colorIndex % chartColors.length]; } else { console.warn(`Max selection (${MAX_SELECTED_COMPANIES}) reached when trying to add via list click.`); toggleChartLoader(false); return; } } updateSelectionInfo(); if (stockChartInstance) { setTimeout(() => { updateChartDisplay(); }, 50); } else { toggleChartLoader(false); } }
+                
+                const btnAll = document.getElementById('btn-all');
+                const btn1A = document.getElementById('btn-1a');
+                // Se actualizó la lista de botones de rango de tiempo para reflejar los cambios solicitados por el usuario.
+                const timeRangeButtons = [btnAll, btn1A].filter(btn => btn !== null);
+
+                function setTimeRange(timeRange) {
+                    toggleChartLoader(true);
+                    currentTimeRange = timeRange;
+                    timeRangeButtons.forEach(btn => {
+                        btn.classList.remove('active');
+                        if (btn.id === `btn-${timeRange.toLowerCase().replace(' ', '')}`) { // Ajuste para '1 Año'
+                            btn.classList.add('active');
+                        }
+                    });
+                    if (stockChartInstance) {
+                        setTimeout(() => { updateChartDisplay(); }, 50);
+                    } else {
+                        toggleChartLoader(false);
+                    }
+                }
+                if (btnAll) { btnAll.classList.add('active'); }
+                btnAll?.addEventListener('click', () => setTimeRange('ALL'));
+                btn1A?.addEventListener('click', () => setTimeRange('1A'));
+
+
+                function updateChartDisplay() {
+                    if (!stockChartInstance) { toggleChartLoader(false); return; }
+                    const datasets = [];
+                    let labels = [];
+
+                    toggleEmptyMessage(selectedCompanies.length === 0);
+
+                    if (selectedCompanies.length > 0) {
+                        const primaryCompanyKey = selectedCompanies[0]; // Get the first selected company for header info
+                        const primaryCompanyInfo = companyDataStore[primaryCompanyKey];
+
+                        if (primaryCompanyInfo) {
+                            labels = primaryCompanyInfo.labels;
+                            // Update header info
+                            if (headerCompanyName) headerCompanyName.textContent = primaryCompanyInfo.label || primaryCompanyKey;
+                            
+                            const dataLength = primaryCompanyInfo.data.length;
+                            if (dataLength >= 1) {
+                                const lastPrice = primaryCompanyInfo.data[dataLength - 1];
+                                if (headerLastPrice) headerLastPrice.textContent = `$${lastPrice.toFixed(2)}`;
+
+                                if (dataLength >= 2) {
+                                    const prevPrice = primaryCompanyInfo.data[dataLength - 2];
+                                    const priceChange = lastPrice - prevPrice;
+                                    const percentageChange = prevPrice !== 0 ? (priceChange / prevPrice) * 100 : 0;
+
+                                    if (headerPriceChange) headerPriceChange.textContent = `${priceChange > 0 ? '+' : ''}${priceChange.toFixed(2)}`;
+                                    if (headerPercentageChange) {
+                                        headerPercentageChange.textContent = `(${percentageChange.toFixed(2)}%)`;
+                                        headerPercentageChange.classList.remove('text-green-500', 'text-red-500', 'text-slate-300');
+                                        if (percentageChange > 0) {
+                                            headerPercentageChange.classList.add('text-green-500');
+                                        } else if (percentageChange < 0) {
+                                            headerPercentageChange.classList.add('text-red-500');
+                                        } else {
+                                            headerPercentageChange.classList.add('text-slate-300');
+                                        }
+                                    }
+                                } else {
+                                    if (headerPriceChange) headerPriceChange.textContent = '-';
+                                    if (headerPercentageChange) {
+                                        headerPercentageChange.textContent = '-';
+                                        headerPercentageChange.classList.remove('text-green-500', 'text-red-500');
+                                        headerPercentageChange.classList.add('text-slate-300');
+                                    }
+                                }
+                            } else {
+                                if (headerCompanyName) headerCompanyName.textContent = 'Seleccione Empresa';
+                                if (headerLastPrice) headerLastPrice.textContent = '-';
+                                if (headerPriceChange) headerPriceChange.textContent = '-';
+                                if (headerPercentageChange) {
+                                    headerPercentageChange.textContent = '-';
+                                    headerPercentageChange.classList.remove('text-green-500', 'text-red-500');
+                                    headerPercentageChange.classList.add('text-slate-300');
+                                }
+                            }
+                        } else {
+                            if (headerCompanyName) headerCompanyName.textContent = 'Seleccione Empresa';
+                            if (headerLastPrice) headerLastPrice.textContent = '-';
+                            if (headerPriceChange) headerPriceChange.textContent = '-';
+                            if (headerPercentageChange) {
+                                headerPercentageChange.textContent = '-';
+                                headerPercentageChange.classList.remove('text-green-500', 'text-red-500');
+                                headerPercentageChange.classList.add('text-slate-300');
+                            }
+                        }
+
+
+                        selectedCompanies.forEach((companyName, index) => {
+                            const companyInfo = companyDataStore[companyName];
+                            if (companyInfo) {
+                                datasets.push({
+                                    label: companyInfo.label || companyName,
+                                    data: companyInfo.data || [],
+                                    borderColor: chartColors[index % chartColors.length],
+                                    borderWidth: 2,
+                                    tension: 0.3,
+                                    fill: false,
+                                    // Point styling for hover
+                                    pointRadius: 0, // Default radius for points (hidden)
+                                    pointHoverRadius: 5, // Radius on hover
+                                    pointBackgroundColor: chartColors[index % chartColors.length],
+                                    pointBorderColor: '#ffffff',
+                                    pointHoverBackgroundColor: '#ffffff',
+                                    pointHoverBorderColor: chartColors[index % chartColors.length],
+                                });
+                            } else { console.warn(`Data not found for company: ${companyName}`); }
+                        });
+                    }
+
+                    let finalLabels = labels;
+                    let finalDatasets = datasets;
+
+                    if (currentTimeRange !== 'ALL') {
+                        let sliceCount = labels.length; // Default to all available data if specific range not met
+                        if (currentTimeRange === '1A') {
+                            sliceCount = Math.min(labels.length, 250); // Approx. 1 year of daily data
+                        }
+
+                        finalLabels = labels.slice(-sliceCount);
+                        finalDatasets = datasets.map(dataset => ({
+                            ...dataset,
+                            data: dataset.data.slice(-sliceCount)
+                        }));
+                    }
+                    
+                    stockChartInstance.data.labels = finalLabels;
+                    stockChartInstance.data.datasets = finalDatasets;
+                    stockChartInstance.update();
+                    updateCompanyInfoCards();
+                    setTimeout(() => toggleChartLoader(false), 100);
+                }
+                function showSearchResults(matches) { if (!searchResultsContainer) return; searchResultsContainer.innerHTML = ''; if (matches.length === 0) { hideSearchResults(); return; } matches.forEach(companyKey => { const companyLabel = companyDataStore[companyKey]?.label || companyKey; const div = document.createElement('div'); div.textContent = companyLabel; div.dataset.company = companyKey; div.addEventListener('click', function() { const clickedCompanyName = this.dataset.company; const companyDetails = companyDataStore[clickedCompanyName]; if (!companyDetails || !companyDetails.profile || !companyDetails.profile.sector) { console.error("Detalles o sector no encontrado para la empresa:", clickedCompanyName); hideSearchResults(); companySearchInput.value = ''; return; } const targetSector = companyDetails.profile.sector.toLowerCase(); companySearchInput.value = ''; hideSearchResults(); sectorSelect.value = targetSector; populateItemsList(targetSector); const itemInList = Array.from(itemsList.querySelectorAll('li')).find(li => li.dataset.company === clickedCompanyName); if (itemInList) { const isCurrentlySelected = selectedCompanies.includes(clickedCompanyName); if (!isCurrentlySelected) { if (selectedCompanies.length < MAX_SELECTED_COMPANIES) { selectedCompanies.shift(); } selectedCompanies.push(clickedCompanyName); } selectedCompanies = [clickedCompanyName, ...selectedCompanies.filter(c => c !== clickedCompanyName)]; if (selectedCompanies.length > MAX_SELECTED_COMPANIES) { selectedCompanies = selectedCompanies.slice(0, MAX_SELECTED_COMPANIES); } } else { selectedCompanies = [clickedCompanyName]; } document.querySelectorAll('#items-list li').forEach(li => { li.classList.remove('selected'); li.style.borderLeftColor = 'transparent'; const companyInLi = li.dataset.company; const indexInSelected = selectedCompanies.indexOf(companyInLi); if (indexInSelected > -1) { li.classList.add('selected'); li.style.borderLeftColor = chartColors[indexInSelected % chartColors.length]; } }); updateSelectionInfo(); updateChartDisplay(); }); searchResultsContainer.appendChild(div); }); searchResultsContainer.classList.remove('hidden'); }
+                function hideSearchResults() { if (searchResultsContainer) { searchResultsContainer.innerHTML = ''; searchResultsContainer.classList.add('hidden'); } }
+                companySearchInput?.addEventListener('input', function() { const searchTerm = this.value.trim().toLowerCase(); if (searchTerm.length > 0) { const matches = Object.keys(companyDataStore).filter(key => { if (key === 'default') return false; const companyLabel = (companyDataStore[key].label || key).toLowerCase(); return companyLabel.includes(searchTerm); }); showSearchResults(matches); } else { hideSearchResults(); } });
+                document.addEventListener('click', function(event) { if (companySearchInput && searchResultsContainer) { if (!companySearchInput.contains(event.target) && !searchResultsContainer.contains(event.target)) { hideSearchResults(); } } });
+                function populateMarketWatch() { const marketWatchList = document.getElementById('market-watch-list'); if (!marketWatchList) return; marketWatchList.innerHTML = ''; const watchListCompanies = [ "BANCO PICHINCHA", "BANCO GUAYAQUIL", "CORPORACION FAVORITA CA", "BOLSA DE VALORES DE GUAYAQUIL", "BOLSA DE VALORES DE QUITO" ]; watchListCompanies.forEach(companyKey => { const company = companyDataStore[companyKey]; if (company && company.data && company.data.length >= 2) { const lastPrice = company.data[company.data.length - 1]; const prevPrice = company.data[company.data.length - 2]; const priceChange = lastPrice - prevPrice; const percentageChange = prevPrice !== 0 ? (priceChange / prevPrice) * 100 : 0; const listItem = document.createElement('li'); listItem.className = 'market-watch-item'; const nameSpan = document.createElement('span'); nameSpan.className = 'company-name'; nameSpan.textContent = company.label || companyKey; nameSpan.title = company.label || companyKey; const priceInfoSpan = document.createElement('span'); priceInfoSpan.className = 'price-info'; const lastPriceSpan = document.createElement('span'); lastPriceSpan.className = 'last-price'; lastPriceSpan.textContent = `$${lastPrice.toFixed(2)}`; const changeSpan = document.createElement('span'); changeSpan.className = 'price-change'; if (priceChange > 0) { changeSpan.classList.add('positive-change'); changeSpan.textContent = `+${priceChange.toFixed(2)} (${percentageChange.toFixed(2)}%)`; } else if (priceChange < 0) { changeSpan.classList.add('negative-change'); changeSpan.textContent = `${priceChange.toFixed(2)} (${percentageChange.toFixed(2)}%)`; } else { changeSpan.textContent = `${priceChange.toFixed(2)} (${percentageChange.toFixed(2)}%)`; } priceInfoSpan.appendChild(lastPriceSpan); priceInfoSpan.appendChild(changeSpan); listItem.appendChild(nameSpan); listItem.appendChild(priceInfoSpan); marketWatchList.appendChild(listItem); } else { console.warn(`Datos insuficientes para Market Watch: ${companyKey}`); } }); }
+                updateSelectionInfo(); updateChartDisplay(); populateMarketWatch(); const initialSector = sectorSelect ? sectorSelect.value : 'financiero'; populateItemsList(initialSector || 'financiero'); 
+            }
+        } catch (error) { console.error("Error in Renta Variable specific functionality:", error); document.body.style.display = 'block'; }
+        const bondData = [ 
+        { interestRate: "10%", companyName: "Corporación Ecuatoriana de Aluminio S.A CEDAL", price: "$0.01", maturity: "361 días", capitalPayment: "Al Vencimiento", interestPayment: "Trimestarl", rating: "AA+", risk: "low" }, 
+        { interestRate: "11%", companyName: "Dulcenac S.A", price: "$1.00", maturity: "1080 días", capitalPayment: "Trimestral", interestPayment: "Trimestral", rating: "AA", risk: "low" }, 
+        { interestRate: "9%", companyName: "Telconest S.A.", price: "$1.00", maturity: "2080 días", capitalPayment: "Trimestral", interestPayment: "Trimestral", rating: "AAA", risk: "low" }, 
+        { interestRate: "10.25%", companyName: "Carro Seguro Carseg S.A", price: "$1.00", maturity: "720 días", capitalPayment: "Al vencimiento", interestPayment: "Trimestral", rating: "AAA-", risk: "low" }, 
+        { interestRate: "9%", companyName: "Almacenes Boyaca S.A", price: "$1.00", maturity: "1080 días", capitalPayment: "Trimestarl", interestPayment: "Trimestral", rating: "AAA", risk: "low" }, 
+        { interestRate: "5%", companyName: "Banco de Guayaquil S.A", price: "$500.00", maturity: "361", capitalPayment: "Al vencimiento", interestPayment: "Al vencimiento", rating: "AAA", risk: "low" }, 
+        { interestRate: "5.10%", companyName: "Banco Pichincha C.A.", price: "$500.00", maturity: "361 días", capitalPayment: "Al Vencimiento", interestPayment: "Al vencimiento", rating: "AAA", risk: "low" }, 
+        { interestRate: "6%", companyName: "COAC 20 de Octubre", price: "$500.00", maturity: "365 días", capitalPayment: "Al vencimiento", interestPayment: "Al vencimiento", rating: "AA", risk: "low" }, 
+        { interestRate: "6.15%", companyName: "COAC Mutualista Pichicha", price: "$500.01", maturity: "365 días", capitalPayment: "Al vencimiento", interestPayment: "Al vencimiento", rating: "AA", risk: "low" } ];
+        
+        
+        function populateBondCards() { const container = document.getElementById('bond-cards-container'); if (!container) return; container.innerHTML = ''; bondData.forEach((bond, index) => { const card = document.createElement('div'); card.className = `bond-card risk-${bond.risk}`; card.innerHTML = ` <div> <div class="interest-rate">${bond.interestRate}</div> <div class="company-name">${bond.companyName}</div> <div class="details"> <p><strong>Precio:</strong> ${bond.price}</p> <p><strong>Vencimiento:</strong> ${bond.maturity}</p> <p><strong>Pago Capital:</strong> ${bond.capitalPayment}</p> <p><strong>Pago Interés:</strong> ${bond.interestPayment}</p> </div> </div> <div class="flex flex-col items-center"> <div class="rating-badge">${bond.rating}</div> </div> `; container.appendChild(card); }); }
+        const newsData = [ { id: 'main', type: 'main', date: '05 Mayo, 2025', title: 'Banca en Ecuador reduce tasas de interés para créditos de consumo', summary: 'La banca ecuatoriana anuncia una reducción en las tasas de interés para créditos de consumo, buscando estimular la economía local.', imageUrl: 'https://placehold.co/600x400/1e293b/94a3b8?text=Noticia+Financiera+Principal', imageAlt: 'Imagen de la noticia principal sobre banca', link: 'https://www.eluniverso.com/noticias/economia/', sourceName: 'El Universo' }, 
+        { id: 'news1', type: 'other', date: '05 Mayo, 2025', title: 'Disminuyen las ganas de emprender en Ecuador según último reporte', summary: 'Un reciente informe indica una baja en la intención de emprender en el país.', imageUrl: 'https://placehold.co/240x200/1e293b/94a3b8?text=Noticia+Emprendimiento', imageAlt: 'Imagen sobre emprendimiento en Ecuador', link: 'https://www.elcomercio.com/actualidad/negocios/ministro-produccion-ecuador-esta-corea-sur-para-firma-acuerdo-comercial', sourceName: 'El Comercio' }, 
+        { id: 'news2', type: 'other', date: '04 Mayo, 2025', title: 'Débil crecimiento de Latinoamérica impactaría la creación de empleo en 2025, según Banco Mundial', summary: 'El Banco Mundial advierte sobre el impacto del bajo crecimiento regional en el empleo.', imageUrl: 'https://placehold.co/240x200/1e293b/94a3b8?text=Noticia+LatAm', imageAlt: 'Imagen sobre crecimiento en Latinoamérica', link: 'https://www.vistazo.com/actualidad/economia', sourceName: 'Vistazo' }, 
+        { id: 'news3', type: 'other', date: '03 Mayo, 2025', title: 'Daniel Noboa se reunió con el presidente de Emiratos Árabes Unidos para fortalecer lazos comerciales', summary: 'Encuentro presidencial busca afianzar las relaciones comerciales bilaterales.', imageUrl: 'https://placehold.co/240x200/1e293b/94a3b8?text=Noticia+Internacional', imageAlt: 'Imagen sobre relaciones comerciales Ecuador-Emiratos Árabes', link: 'https://www.primicias.ec/economia/', sourceName: 'Primicias' }, 
+        { id: 'news4', type: 'other', date: '02 Mayo, 2025', title: 'Mercado bursátil ecuatoriano muestra signos de recuperación en Abril', summary: 'El mercado de valores local presenta indicios positivos de recuperación.', imageUrl: 'https://placehold.co/240x200/1e293b/94a3b8?text=Noticia+Bursátil', imageAlt: 'Imagen sobre mercado bursátil ecuatoriano', link: 'https://www.expreso.ec/actualidad/economia', sourceName: 'Expreso' }, 
+        { id: 'news5', type: 'other', date: '01 Mayo, 2025', title: 'Inversión extranjera directa cae en el primer trimestre de 2025', summary: 'Se registra una disminución en la inversión extranjera directa durante el primer trimestre.', imageUrl: 'https://placehold.co/240x200/1e293b/94a3b8?text=Noticia+Inversión', imageAlt: 'Imagen sobre inversión extranjera', link: 'https://www.eluniverso.com/noticias/economia/', sourceName: 'El Universo' }, ];
+        function createNewsItemHTML(newsItem, itemType = 'other') { const onErrorPlaceholder = itemType === 'main' ? 'https://placehold.co/600x400/1e293b/64748b?text=Error+Imagen' : 'https://placehold.co/240x200/1e293b/64748b?text=Error'; if (itemType === 'main') { return ` <div class="md:w-2/5 lg:w-1/2 flex-shrink-0 overflow-hidden rounded-lg"> <img src="${newsItem.imageUrl}" alt="${newsItem.imageAlt}" class="w-full h-48 md:h-full object-cover rounded-lg" onerror="this.onerror=null; this.src='${onErrorPlaceholder}';"> </div> <div class="flex-grow"> <p class="text-sm text-blue-400 mb-2 font-medium">${newsItem.date}</p> <h3 class="news-title text-2xl lg:text-3xl font-semibold text-slate-100 mb-3 leading-tight">${newsItem.title}</h3> <p class="text-xs text-slate-300 mb-4 leading-relaxed">${newsItem.summary}</p> <a href="${newsItem.link}" target="_blank" rel="noopener noreferrer" class="text-base text-blue-400 hover:text-blue-300 font-semibold inline-flex items-center mt-2"> Leer más en ${newsItem.sourceName} <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg> </a> </div>`; } else { return ` <div class="w-24 h-20 flex-shrink-0 overflow-hidden rounded-md"> <img src="${newsItem.imageUrl}" alt="${newsItem.imageAlt}" class="w-full h-full object-cover rounded-md" onerror="this.onerror=null; this.src='${onErrorPlaceholder}';"> </div> <div> <p class="text-xs text-slate-400 mb-1">${newsItem.date}</p> <h4 class="font-medium text-slate-200 leading-snug mb-1.5 hover:text-blue-400 text-base">${newsItem.title}</h4> <p class="text-xs text-slate-300 mb-2 leading-relaxed">${newsItem.summary}</p> <a href="${newsItem.link}" target="_blank" rel="noopener noreferrer" class="text-sm text-blue-400 hover:underline font-medium inline-flex items-center mt-1">Leer más... <svg class="link-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg></a> </div>`; } }
+        function populateNewsAndPublications() { const mainNewsContainer = document.getElementById('main-news-container'); const otherNewsContainer = document.getElementById('other-news-container'); if (!mainNewsContainer || !otherNewsContainer) return; mainNewsContainer.innerHTML = ''; otherNewsContainer.innerHTML = ''; newsData.forEach(news => { if (news.type === 'main') { mainNewsContainer.innerHTML = createNewsItemHTML(news, 'main'); } else { const newsDiv = document.createElement('div'); newsDiv.className = 'news-item flex gap-5 items-start p-4 hover:bg-slate-800/50 cursor-pointer rounded-lg'; newsDiv.innerHTML = createNewsItemHTML(news, 'other'); otherNewsContainer.appendChild(newsDiv); } }); }
+        try { const sectorSelect = document.getElementById('sector-select'); updateSelectionInfo(); updateChartDisplay(); populateMarketWatch(); const initialSector = sectorSelect ? sectorSelect.value : 'financiero'; populateItemsList(initialSector || 'financiero'); showView(rentaVariableView, 'renta-variable'); } catch (error) { console.error("Error setting initial view:", error); document.body.style.display = 'block'; }
+    });
+    </script>
+
+</body>
+</html>
